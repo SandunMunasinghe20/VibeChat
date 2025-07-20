@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:frontend/auth_screens/login.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import '../helpers.dart';
+import '../colors.dart';
 
 class Register extends StatefulWidget {
   const Register({super.key});
@@ -16,17 +18,6 @@ class _RegisterState extends State<Register> {
   final _usernameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-
-  //colors
-  static const Color primaryColor = Color(0xFF2563EB); // Professional blue
-  static const Color primaryVariant = Color(0xFF1D4ED8); // Darker blue
-  static const Color secondaryColor = Color(0xFF64748B); // Slate gray
-  static const Color backgroundColor = Color(0xFFF8FAFC); // Light gray-blue
-  static const Color surfaceColor = Colors.white;
-  static const Color errorColor = Color(0xFFDC2626); // Professional red
-  static const Color successColor = Color(0xFF16A34A); // Professional green
-  static const Color textColor = Color(0xFF1E293B); // Dark slate
-  static const Color hintColor = Color(0xFF64748B); // Gray for hints
 
   //call to backend
   Future<void> _registerUser(BuildContext context) async {
@@ -334,6 +325,38 @@ class _RegisterState extends State<Register> {
                                 ),
                               ),
                             ),
+                          ),
+                          //link to login page
+                          const SizedBox(height: 16),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                "Already a member?",
+                                style: TextStyle(color: secondaryColor),
+                              ),
+                              const SizedBox(width: 4),
+                              MouseRegion(
+                                cursor: SystemMouseCursors.click,
+                                child: GestureDetector(
+                                  onTap: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) => Login(),
+                                      ),
+                                    );
+                                  },
+                                  child: Text(
+                                    "Login",
+                                    style: TextStyle(
+                                      color: primaryColor,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
