@@ -1,10 +1,13 @@
 
 
 import express from "express";
+import {authenticateUser} from "../controllers/authController.js";
+import {sendMessage} from "../controllers/chatController.js";
 
 const router = express.Router();
 
 
-app.get("/hello",(req,res)=>{
-    res.json({message:"Hello World"});
-});
+router.post('/send',authenticateUser,sendMessage);
+
+
+export default router;

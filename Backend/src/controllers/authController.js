@@ -1,5 +1,6 @@
 import bcrypt from "bcrypt";
-import User from "../models/user.models.js";
+import User from "../models/userModel.js";
+import jwt from "jsonwebtoken";
 
 export const registerUser = async (req, res) => {
     try{
@@ -56,3 +57,60 @@ export const registerUser = async (req, res) => {
         res.status(500).json({ message: "Server error" });
     }
 }
+
+
+
+//login
+export const loginUser = async (req, res) => {
+    const {email, password} = req.body;
+    if (!email || !password) {
+        return res.status(400).send({message: "Email or password is missing"});
+    }
+    //check db for exist user by email
+    const existingUser = await User.findOne({
+        email: email
+    });
+    if (!existingUser) {
+        return res.status(400).send({message: "No user found with this email"});
+    }
+    //comp pass
+    const isPasswordMatch = await bcrypt.compare(password, existingUser.password);
+
+    if (!isPasswordMatch) {
+        return res.status(400).send({message: "Invalid password."});
+    }
+
+    const idString = existingUser._id.toString();
+    //console.log("User ID string:", idString);
+
+    //success so return jwt
+    const jwtToken = jwt.sign({id:idString,email: email}, process.env.SECRET_KEY, {expiresIn: "1h"});
+
+    return res.status(200).json({
+        message: "Login Successful",
+        userId:idString,
+        token: jwtToken
+    });
+}
+    export const authenticateUser = async (req, res,next) => {
+        try {
+            const authHeader = req.headers["authorization"];
+            if (!authHeader)
+                return res.status(401).json({ message: "Authorization header missing" });
+
+            const token = authHeader.split(" ")[1]; //remove bearer part
+            if (!token)
+                return res.status(401).json({ message: "Token missing" });
+
+            //verify token
+            const decoded = jwt.verify(token, process.env.SECRET_KEY);
+
+            req.user = decoded;
+
+            next();
+        }catch (err){
+            return res.status(401).send({message:"You are Unauthorized"});
+        }
+    }
+
+

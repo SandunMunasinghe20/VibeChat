@@ -16,25 +16,19 @@ const messageSchema = mongoose.Schema({
         required:true
     },
 
-    profilePic: {
-        type: String,
-        default: "https://default-avatar.com/avatar.png"
-    },
-
     message:{
         type:String,
-        ref:"Message",
         required:true
     },
 
-    read:{
-        type:Boolean,
-        default:false
+    readAt:{
+        type:Date,
+        default:null,
     },
 
-    deliver:{
-        type:Boolean,
-        default:false
+    deliveredAt:{
+        type:Date,
+        default:null,
     }
 
 },{timestamps:true});
