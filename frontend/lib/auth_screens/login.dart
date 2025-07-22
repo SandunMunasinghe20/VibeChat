@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:frontend/chat_screen/chat_screen.dart';
+
 import '../helpers.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -16,6 +19,7 @@ class _LoginState extends State<Login> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _secureStorage = FlutterSecureStorage();
 
   //login
   Future<void> _loginUser(BuildContext context) async {
@@ -36,6 +40,16 @@ class _LoginState extends State<Login> {
         final responseData = await jsonDecode(response.body);
 
         final msg = responseData['message'];
+        final token = responseData['token'];
+        final userId = responseData['userId'];
+
+        //save user id and token
+        await _secureStorage.write(key: "auth-token", value: token);
+        await _secureStorage.write(key: "currentUserId", value: userId);
+
+        print('Saved token: $token');
+        print('Saved userId: $userId');
+
         //success msg
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -46,6 +60,12 @@ class _LoginState extends State<Login> {
               borderRadius: BorderRadius.circular(8),
             ),
           ),
+        );
+
+        if (!mounted) return;
+        Navigator.of(context).push(
+
+          MaterialPageRoute(builder: (value) => ChatScreen()),
         );
       } else {
         final error = jsonDecode(response.body);

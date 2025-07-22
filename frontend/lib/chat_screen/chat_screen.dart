@@ -16,39 +16,120 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final _msgController = TextEditingController();
   final _storage = FlutterSecureStorage();
+
   String? _token;
+  String? _currentUserId;
+  String _receiverId = "687f5131120444024a78bedc";
+
+  String? _receiverUsername;
+  String? _receiverProfilePic;
 
   @override
   void initState() {
     super.initState();
-    _loadToken();
+    _init();
   }
 
-  Future<void> _loadToken() async {
-    final token = await _storage.read(key: "token");
+  Future<void> _init() async {
+    await _loadTokenAndIds();
+    if (_token != null) {
+      _getReceiverById(_receiverId);
+    } else {
+      print("No token found");
+    }
+  }
+
+  Future<void> _loadTokenAndIds() async {
+    final token = await _storage.read(key: "auth-token");
+    final currentUserId = await _storage.read(key: "currentUserId");
+    final receiverId = await _storage.read(key: "receiverId");
+
+    print("auth token is $token");
+    print("current user id $currentUserId");
 
     setState(() {
       _token = token;
+      _currentUserId = currentUserId;
+      //_receiverId = receiverId;
     });
   }
 
-  Future<void> _handleSubmit(BuildContext context) async {
+  //get receiver
+  Future<void> _getReceiverById(String userId) async {
+    final url = Uri.parse("http://localhost:3000/api/user/$userId");
+
     try {
-      final url = Uri.parse("http://localhost:3000/api/msg/send");
-
-      final body = jsonEncode({"message": _msgController.text});
-
-      final response = await http.post(
+      final response = await http.get(
         url,
         headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $_token',
+          //"Content-Type": "application/json",
+          "Authorization": "Bearer $_token",
         },
-        body: body,
       );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
+        final data = jsonDecode(response.body);
+        final username = data['username'];
+        final profilePic = data['profilePic'];
+
+        print("data is $data");
+
+        setState(() {
+          _receiverUsername = username;
+          _receiverProfilePic = profilePic;
+        });
+      } else {
+        final errmsg = await jsonDecode(response.body);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed: $errmsg'),
+            backgroundColor: errorColor,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+        );
+      }
+    } catch (err) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error Occured while connecting to Server'),
+          backgroundColor: errorColor,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+      );
+    }
+  }
+
+  //send msg
+  Future<void> _sendMessage(BuildContext context) async {
+    print("Sender: $_currentUserId");
+    print("Receiver: $_receiverId");
+
+    final url = Uri.parse("http://localhost:3000/api/msg/send");
+
+    final body = jsonEncode({
+      "message": _msgController.text,
+      "sender": _currentUserId,
+      "receiver": "687f5131120444024a78bedc",
+    });
+
+    print("body is " + body);
+
+    try {
+      final response = await http.post(
+        url,
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer $_token",
+        },
+        body: body,
+      );
+      if (response.statusCode == 200 || response.statusCode == 201) {
         _msgController.clear();
+        print("Message Sent");
         //update chat
       } else {
         final errmsg = await jsonDecode(response.body);
@@ -95,7 +176,7 @@ class _ChatScreenState extends State<ChatScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              "John Doe",
+              _receiverUsername ?? "Loading...",
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             Text(
@@ -153,12 +234,12 @@ class _ChatScreenState extends State<ChatScreen> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                     ),
-                    onSubmitted: (value) => _handleSubmit(context),
+                    onSubmitted: (value) => _sendMessage(context),
                   ),
                 ),
                 const SizedBox(width: 8),
                 IconButton(
-                  onPressed: () => _handleSubmit(context),
+                  onPressed: () => _sendMessage(context),
 
                   icon: Icon(Icons.send, color: primaryColor),
                 ),
