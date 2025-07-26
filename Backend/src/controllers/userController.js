@@ -29,19 +29,17 @@ export const getUserById = async (req,res) => {
 export const updateUser =async (req, res) => {
 
     try {
+        //check for existing user
         const userId = req.user.id;
-        console.log("userId ", userId);
-        console.log("req.user", req.user);
         if (!userId) {
-            return res.status(404).send("User Data Update failed");
+            return res.status(404).send({ message: "User Id not found" });
         }
 
-        const existingUser = await User.findById(userId);
-        if (!existingUser) {
-            return res.status(404).send("User not found");
+        // Validate userId format
+        if (!mongoose.Types.ObjectId.isValid(userId)) {
+            return res.status(400).send({ message: "Invalid user ID format" });
         }
-        console.log("existingUser:", existingUser);
-        console.log("existingUser._id:", existingUser?._id);
+
 
         const updatedUser = await User.findByIdAndUpdate(
             userId,

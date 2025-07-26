@@ -7,9 +7,6 @@ import userRoutes from './src/routes/userRoutes.js';
 import chatRoutes from './src/routes/chatRoutes.js';
 import {Server} from "socket.io";
 import http from 'http';
-import * as fs from "node:fs";
-import * as path from "node:path";
-import { fileURLToPath } from 'url';
 
 
 dotenv.config();
@@ -33,7 +30,7 @@ const io = new Server(server,{
     }
 });
 
-//to allow body passing
+//to allow json body passing
 app.use(express.json());
 
 //enable cors for all origins
