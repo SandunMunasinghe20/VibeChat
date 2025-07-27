@@ -83,8 +83,6 @@ app.use('/api/auth',authRoutes);
 app.use('/api/user',userRoutes);
 app.use('/api/msg',chatRoutes);
 
-//update user
-//app.post('/api/user',authenticateUser,updateUser);
 
 // find route not found
 app.use((req, res) => {

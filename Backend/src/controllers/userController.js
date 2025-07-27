@@ -5,13 +5,12 @@ import mongoose from "mongoose";
 export const getUserById = async (req,res) => {
     try {
         console.log("getUserById: ", req.params.userId);
-        const userId = req.params.userId;
-        if (!userId) {
-            return res.status(404).send({message:"User Id not found"});
-        }
 
-        if (!mongoose.Types.ObjectId.isValid(userId)) {
-            return res.status(400).send({ message: "Invalid user ID format" });
+        req.user.id = req.params.userId;
+        //id check
+        const userId = checkUserId(req, res);
+        if (!userId) {
+            return;
         }
 
         const existingUser = await User.findById(userId).select("-password");  //exclude pass
@@ -29,15 +28,10 @@ export const getUserById = async (req,res) => {
 export const updateUser =async (req, res) => {
 
     try {
-        //check for existing user
-        const userId = req.user.id;
+        //check userId
+        const userId = checkUserId(req, res);
         if (!userId) {
-            return res.status(404).send({ message: "User Id not found" });
-        }
-
-        // Validate userId format
-        if (!mongoose.Types.ObjectId.isValid(userId)) {
-            return res.status(400).send({ message: "Invalid user ID format" });
+            return;
         }
 
 
@@ -47,6 +41,11 @@ export const updateUser =async (req, res) => {
             {new: true}
         );
 
+        //no user found with id
+        if (!updatedUser) {
+            return res.status(404).send({message:"User does not exist"});
+        }
+        //success msg
         res.status(200).send({message: "User updated successfully.", user: updatedUser});
 
     } catch (err) {
@@ -56,20 +55,35 @@ export const updateUser =async (req, res) => {
 }
 
     export const deleteUser = async (req, res) => {
-    try{
-    const userId = req.user.id;
-        console.log("userId ", userId);
-        if (!userId) {
-            return res.status(404).send("User Data Delete failed");
+        try {
+
+            const userId = checkUserId(req, res);
+            if (!userId) {
+                return;
+            }
+
+            const existingUser = await User.findByIdAndDelete(userId);
+            if (!existingUser) {
+                return res.status(404).send({message: "User not found"});
+            }
+            console.log("Deleted User:", existingUser);
+            return res.status(200).send({message: "User deleted successfully."});
+        } catch (err) {
+            res.status(404).send({message: "Error occured while updating user"});
         }
-        const existingUser = await User.findByIdAndDelete(userId);
-        if (!existingUser) {
-            return res.status(404).send("User not found");
-        }
-        console.log("Deleted User:", existingUser);
-        return res.status(200).send({message: "User deleted successfully.", user: existingUser});
-    }catch(err) {
-        res.status(404).send("Error occured while updating user");
     }
 
-}
+    export const checkUserId = (req, res) => {
+        const userId = req.user?.id;
+        if (!userId) {
+            res.status(404).send({message:"User Id not found"});
+            return null;
+        }
+        //userId format check
+        if (!mongoose.Types.ObjectId.isValid(userId)) {
+            res.status(400).send({ message: "Invalid user ID format" });
+            return null;
+        }
+        return userId;
+    }
+

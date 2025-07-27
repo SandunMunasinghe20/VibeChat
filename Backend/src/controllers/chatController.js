@@ -3,12 +3,12 @@ import Message from "../models/chatModel.js";
 import {io} from "../../index.js";
 
 //send msg
-export const sendMessage = async (req,res) => {
+export const sendMessage = async (req,res,io) => {
     const {message,sender,receiver} = req.body;
 
     //check req data
     if(!message){
-        return res.status(400).send({message:"Invalid message"});
+        return res.status(400).send({message:"Message not found"});
     }
     if(!sender || !receiver){
         return res.status(400).send({message:"Invalid sender or receiver"});
