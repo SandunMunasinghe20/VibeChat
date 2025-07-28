@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/chat_screen/all_chats.dart';
 import 'package:frontend/landing_screen.dart';
 import './auth_screens/register.dart';
 import './auth_screens/login.dart';

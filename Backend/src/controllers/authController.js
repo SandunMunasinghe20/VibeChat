@@ -84,7 +84,7 @@ export const loginUser = async (req, res) => {
     //console.log("User ID string:", idString);
 
     //success so return jwt
-    const jwtToken = jwt.sign({id:idString,email: email}, process.env.SECRET_KEY, {expiresIn: "1h"});
+    const jwtToken = jwt.sign({id:idString,email: email}, process.env.SECRET_KEY, {expiresIn: "12h"});
 
     return res.status(200).json({
         message: "Login Successful",

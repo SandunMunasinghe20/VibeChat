@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:frontend/chat_screen/all_chats.dart';
 import 'package:frontend/chat_screen/chat_screen.dart';
 
 import '../helpers.dart';
@@ -63,10 +64,9 @@ class _LoginState extends State<Login> {
         );
 
         if (!mounted) return;
-        Navigator.of(context).push(
-
-          MaterialPageRoute(builder: (value) => ChatScreen()),
-        );
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (value) => AllChats()));
       } else {
         final error = jsonDecode(response.body);
         final errmsg = error['message'];
