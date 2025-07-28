@@ -1,6 +1,6 @@
 import User from "../models/userModel.js";
 import Message from "../models/chatModel.js";
-import {io} from "../../index.js";
+import {io} from "../../server.js";
 
 //send msg
 export const sendMessage = async (req,res,io) => {
@@ -47,14 +47,22 @@ export const sendMessage = async (req,res,io) => {
 
 
 export const getInbox = async (req,res) => {
-    const {sender,receiver} = req.params;
+    //const sender = req.user.id;
+    const {sender,receiver} = req.body;
+
+    console.log("Sending inbox "+sender+" from DB "+receiver+" to DB");
 
     if(!sender || !receiver){
         return res.status(400).send({message:"Invalid sender"});
     }
 
     try {
-        const messages = await Message.find({receiver:receiver}).sort({createdAt:-1});
+        const messages = await Message.find({
+            $or: [
+                {sender, receiver},
+                {sender: receiver, receiver: sender}, // include both directions
+            ],
+        }) .sort({createdAt:-1});
 
         return res.status(200).send({messages});
     }catch (error) {
