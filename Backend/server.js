@@ -1,6 +1,7 @@
 import http from "http";
 import app from "./app.js";
 import {Server} from "socket.io";
+import Message from "./src/models/chatModel.js";
 import mongoose from "mongoose";
 
 const server = http.createServer(app);
@@ -26,6 +27,46 @@ io.on('connection', (socket) => {
         onlineUsers.set(userId,socket.id);
         socket.join(userId);
         console.log("User Registered: ",userId);
+    });
+
+    socket.on("sendMessage",async (data)=>{
+        const {sender ,receiver,message} = data;
+
+        if(!sender || !receiver || !message){
+            return;
+        }
+        try{
+            //save to db
+            const newMessage = new Message({sender,receiver,message});
+            await newMessage.save();
+
+            //emit msg to receiver
+            io.to(receiver.toString()).emit("newMessage",{
+                message: newMessage.message,
+                sender: newMessage.sender,
+                receiver: newMessage.receiver,
+                createdAt: newMessage.createdAt,
+            });
+            //emit chat list
+            io.to(receiver.toString()).emit("chat_list_updated", {
+                message: newMessage.message,
+                sender: newMessage.sender,
+                receiver: newMessage.receiver,
+                createdAt: newMessage.createdAt,
+            });
+            //io.to(sender.toString()).emit("chat_list_updated", { sender, receiver });
+            io.to(sender.toString()).emit("chat_list_updated", {
+                message: newMessage.message,
+                sender: newMessage.sender,
+                receiver: newMessage.receiver,
+                createdAt: newMessage.createdAt,
+            });
+
+            console.log("Message sent successfull");
+        }catch (err){
+            console.error("Failed to save message");
+        }
+
     });
 
     socket.on('disconnect', () => {

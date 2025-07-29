@@ -1,10 +1,11 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+//import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import '../colors.dart';
+import 'package:socket_io_client/socket_io_client.dart' as IO;
 
 class ChatScreen extends StatefulWidget {
   final String receiverId;
@@ -16,8 +17,13 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
+  late IO.Socket socket;
+
   final _msgController = TextEditingController();
   final _storage = FlutterSecureStorage();
+
+  //for new msg ciewing
+  final ScrollController _scrollController = ScrollController();
 
   String? _token;
   String? _currentUserId;
@@ -39,12 +45,82 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _init() async {
     await _loadTokenAndIds();
-    if (_token != null) {
+    if (_token != null && _currentUserId != null) {
       await _getReceiverById(_receiverId);
       await _getInbox(context);
+      _connectSocket();
     } else {
       print("No token found");
     }
+  }
+
+  //avoid mem leaks
+  @override
+  void dispose() {
+    _msgController.dispose();
+    _scrollController.dispose();
+    socket.dispose();
+    super.dispose();
+  }
+
+  void _addMessage(dynamic message) {
+    setState(() {
+      _messages.add(message);
+    });
+
+    // Scroll to bottom after frame build
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  //connect to socket
+  void _connectSocket() {
+    //create socket
+    socket = IO.io('http://192.168.1.211:3000', <String, dynamic>{
+      'transports': ['websocket'],
+      'autoConnect': false,
+      //'query': {'userId': _currentUserId},
+    });
+
+    socket.connect();
+
+    socket.onConnect((_) {
+      print('Connected on socket');
+      //for the backend method connect
+      if (_currentUserId != null) {
+        socket.emit('register', _currentUserId);
+      }
+    });
+
+    socket.onConnectError((error) {
+      print('Connect error: $error');
+    });
+
+    socket.onError((error) {
+      print('Socket error: $error');
+    });
+
+    socket.onDisconnect((_) {
+      print('Disconnected from Socket');
+    });
+
+    //listen to incoming msgs
+    socket.on('newMessage', (data) {
+      //skip already shown
+      if (data['sender'] == _currentUserId) {
+        return;
+      }
+      print('Received new message: $data');
+
+      _addMessage(data);
+    });
   }
 
   Future<void> _loadTokenAndIds() async {
@@ -64,7 +140,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   //get receiver
   Future<void> _getReceiverById(String userId) async {
-    final url = Uri.parse("http://localhost:3000/api/user/$userId");
+    final url = Uri.parse("http://192.168.1.211:3000/api/user/$userId");
 
     try {
       final response = await http.get(
@@ -112,63 +188,31 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   //send msg
-  Future<void> _sendMessage(BuildContext context) async {
-    print("Sender: $_currentUserId");
-    print("Receiver: $_receiverId");
+  void _sendMessageViaSocket() {
+    final messageText = _msgController.text.trim();
+    if (messageText.isEmpty) return;
 
-    final url = Uri.parse("http://localhost:3000/api/msg/send");
-
-    final body = jsonEncode({
-      "message": _msgController.text,
+    final messagePayload = {
       "sender": _currentUserId,
       "receiver": _receiverId,
+      "message": messageText,
+    };
+
+    // Emit to server
+    socket.emit('sendMessage', messagePayload);
+
+    _addMessage({
+      ...messagePayload,
+      "createdAt": DateTime.now().toIso8601String(),
     });
 
-    print("body is " + body);
-
-    try {
-      final response = await http.post(
-        url,
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer $_token",
-        },
-        body: body,
-      );
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        _msgController.clear();
-        print("Message Sent");
-        //update chat
-        await _getInbox(context);
-      } else {
-        final errmsg = await jsonDecode(response.body);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed: $errmsg'),
-            backgroundColor: errorColor,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-          ),
-        );
-      }
-    } catch (err) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error Occured while connecting to Server'),
-          backgroundColor: errorColor,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        ),
-      );
-    }
+    _msgController.clear();
   }
 
   //get Inbox
   Future<void> _getInbox(BuildContext context) async {
     final url = Uri.parse(
-      "http://localhost:3000/api/msg/chat/$_currentUserId/$_receiverId",
+      "http://192.168.1.211:3000/api/msg/chat/$_currentUserId/$_receiverId",
     );
 
     //get msgs
@@ -187,6 +231,8 @@ class _ChatScreenState extends State<ChatScreen> {
         setState(() {
           _messages = messages;
         });
+        _scrollToBottom();
+
         print("Inbox fetched successfuly");
         print(" inbox fetched : $messages");
       } else {
@@ -212,6 +258,19 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       );
     }
+  }
+
+  //msg scroll
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
   }
 
   @override
@@ -267,6 +326,7 @@ class _ChatScreenState extends State<ChatScreen> {
         children: [
           Expanded(
             child: ListView.builder(
+              controller: _scrollController,
               padding: const EdgeInsets.all(8),
               itemCount: _messages.length,
               itemBuilder: (context, index) {
@@ -312,12 +372,12 @@ class _ChatScreenState extends State<ChatScreen> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                     ),
-                    onSubmitted: (value) => _sendMessage(context),
+                    onSubmitted: (value) => _sendMessageViaSocket(),
                   ),
                 ),
                 const SizedBox(width: 8),
                 IconButton(
-                  onPressed: () => _sendMessage(context),
+                  onPressed: () => _sendMessageViaSocket(),
 
                   icon: Icon(Icons.send, color: primaryColor),
                 ),

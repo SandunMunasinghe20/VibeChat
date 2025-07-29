@@ -4,6 +4,8 @@ import 'package:frontend/chat_screen/chat_screen.dart';
 import '../colors.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'package:socket_io_client/socket_io_client.dart' as IO;
+import '../main.dart';
 
 class AllChats extends StatefulWidget {
   const AllChats({super.key});
@@ -12,7 +14,9 @@ class AllChats extends StatefulWidget {
   State<AllChats> createState() => _AllChatsState();
 }
 
-class _AllChatsState extends State<AllChats> {
+class _AllChatsState extends State<AllChats> with RouteAware {
+  late IO.Socket socket;
+
   final _storage = FlutterSecureStorage();
 
   String? _token;
@@ -28,15 +32,38 @@ class _AllChatsState extends State<AllChats> {
   void initState() {
     super.initState();
     _init();
+    //_initSocket();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    routeObserver.subscribe(this, ModalRoute.of(context)!);
+  }
+
+  @override
+  void dispose() {
+    routeObserver.unsubscribe(this);
+    socket.off("chat_list_updated");
+    socket.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didPopNext() {
+    // Called when you return back to AllChats screen
+    print('Returned to AllChats, refreshing chat list');
+    _getAllChats(context);
+    if (!socket.connected) {
+      _initSocket();
+    }
   }
 
   Future<void> _init() async {
     await _loadTokenAndIds();
     if (_token != null) {
       await _getAllChats(context);
-      if (_receiverId != null) {
-        //await _getReceiverById(_receiverId!);
-      }
+      _initSocket();
     } else {
       print("No token found");
     }
@@ -45,7 +72,6 @@ class _AllChatsState extends State<AllChats> {
   Future<void> _loadTokenAndIds() async {
     final token = await _storage.read(key: "auth-token");
     final currentUserId = await _storage.read(key: "currentUserId");
-    //final receiverId = await _storage.read(key: "receiverId");
 
     print("auth token is $token");
     print("current user id $currentUserId");
@@ -57,10 +83,40 @@ class _AllChatsState extends State<AllChats> {
     });
   }
 
+  void _initSocket() {
+    socket = IO.io("http://192.168.1.211:3000", <String, dynamic>{
+      "transports": ["websocket"],
+      "autoConnect": false,
+      //"extraHeaders": {"Authorization": "Bearer $_token"},
+    });
+
+    socket.connect();
+
+    // Join room for user
+    socket.onConnect((_) {
+      print("Connected to socket server");
+
+      socket.emit(
+        "register",
+        _currentUserId,
+      ); // your backend should handle this
+    });
+
+    socket.off("chat_list_updated");
+    // Listen for new chat or message
+    socket.on("chat_list_updated", (data) {
+      print("Chat list update received: $data");
+      _getAllChats(context); // Refresh chat list
+    });
+
+    socket.onDisconnect((_) => print("Disconnected"));
+    socket.onError((err) => print("Socket Error: $err"));
+  }
+
   //get all chats
   Future<void> _getAllChats(BuildContext context) async {
     final url = Uri.parse(
-      "http://localhost:3000/api/msg/chat/all/$_currentUserId",
+      "http://192.168.1.211:3000/api/msg/chat/all/$_currentUserId",
     );
 
     //get chats

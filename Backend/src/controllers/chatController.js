@@ -42,6 +42,8 @@ export const sendMessage = async (req,res,io) => {
         createdAt: newMessage.createdAt,
     });
 
+    io.to(receiver.toString()).emit("chat_list_updated", {sender,receiver});
+    io.to(sender.toString()).emit("chat_list_updated", {sender,receiver});
     return res.status(201).send({message:"Message sent Successfully"});
 
 }
@@ -86,6 +88,7 @@ export const getAllChats = async (req,res)=>{
     }
 
     const currentUserId = new mongoose.Types.ObjectId(currentUserIdStr);
+
 
     try {
         const existingUser = await User.findById(currentUserId);
