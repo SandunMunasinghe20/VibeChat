@@ -31,7 +31,7 @@ io.on('connection', (socket) => {
 
     socket.on("sendMessage",async (data)=>{
         const {sender ,receiver,message} = data;
-
+console.log("sender is : ",sender+" receiver ",receiver);
         if(!sender || !receiver || !message){
             return;
         }

@@ -1,11 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 //import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import '../colors.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
+import '../service/socketService.dart';
 
 class ChatScreen extends StatefulWidget {
   final String receiverId;
@@ -18,6 +19,7 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   late IO.Socket socket;
+  bool _socketInitialized = false;
 
   final _msgController = TextEditingController();
   final _storage = FlutterSecureStorage();
@@ -31,7 +33,7 @@ class _ChatScreenState extends State<ChatScreen> {
   //String _receiverId = "687d13f1e05a4ae52d4eb9d7"; //"687f5131120444024a78bedc";
 
   String? _receiverUsername;
-  String? _receiverProfilePic;
+  //String? _receiverProfilePic;
 
   //inbox msgs
   List<dynamic> _messages = [];
@@ -39,6 +41,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    print("ChatScreen: initState called for ${widget.receiverId}");
     _receiverId = widget.receiverId;
     _init();
   }
@@ -48,7 +51,32 @@ class _ChatScreenState extends State<ChatScreen> {
     if (_token != null && _currentUserId != null) {
       await _getReceiverById(_receiverId);
       await _getInbox(context);
-      _connectSocket();
+
+      if (!_socketInitialized) {
+        await SocketService().init(_currentUserId!, _token!);
+        socket = SocketService().getSocket();
+        _socketInitialized = true;
+      }else {
+      socket = SocketService().getSocket();
+    }
+
+      // Avoid duplicate listeners
+      socket.off('newMessage');
+      socket.on('newMessage', (data) {
+        final String senderId = data['sender'];
+        final String receiverId = data['receiver'];
+
+        final isForThisChat =
+            (senderId == _currentUserId && receiverId == _receiverId) ||
+            (senderId == _receiverId && receiverId == _currentUserId);
+
+        if (!isForThisChat) {
+          print("Unnecessary message ignored");
+          return;
+        }
+        _addMessage(data);
+        print('Received new message: $data');
+      });
     } else {
       print("No token found");
     }
@@ -59,7 +87,8 @@ class _ChatScreenState extends State<ChatScreen> {
   void dispose() {
     _msgController.dispose();
     _scrollController.dispose();
-    socket.dispose();
+    //socket.dispose();
+    socket.off('newMessage');
     super.dispose();
   }
 
@@ -80,53 +109,10 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
-  //connect to socket
-  void _connectSocket() {
-    //create socket
-    socket = IO.io('http://192.168.1.211:3000', <String, dynamic>{
-      'transports': ['websocket'],
-      'autoConnect': false,
-      //'query': {'userId': _currentUserId},
-    });
-
-    socket.connect();
-
-    socket.onConnect((_) {
-      print('Connected on socket');
-      //for the backend method connect
-      if (_currentUserId != null) {
-        socket.emit('register', _currentUserId);
-      }
-    });
-
-    socket.onConnectError((error) {
-      print('Connect error: $error');
-    });
-
-    socket.onError((error) {
-      print('Socket error: $error');
-    });
-
-    socket.onDisconnect((_) {
-      print('Disconnected from Socket');
-    });
-
-    //listen to incoming msgs
-    socket.on('newMessage', (data) {
-      //skip already shown
-      if (data['sender'] == _currentUserId) {
-        return;
-      }
-      print('Received new message: $data');
-
-      _addMessage(data);
-    });
-  }
-
   Future<void> _loadTokenAndIds() async {
     final token = await _storage.read(key: "auth-token");
     final currentUserId = await _storage.read(key: "currentUserId");
-    final receiverId = await _storage.read(key: "receiverId");
+    //final receiverId = await _storage.read(key: "receiverId");
 
     print("auth token is $token");
     print("current user id $currentUserId");
@@ -160,7 +146,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
         setState(() {
           _receiverUsername = username;
-          _receiverProfilePic = profilePic;
+          //_receiverProfilePic = profilePic;
         });
       } else {
         final errmsg = await jsonDecode(response.body);
@@ -215,6 +201,7 @@ class _ChatScreenState extends State<ChatScreen> {
       "http://192.168.1.211:3000/api/msg/chat/$_currentUserId/$_receiverId",
     );
 
+    print('current  user id $_currentUserId');
     //get msgs
     try {
       final response = await http.get(
@@ -273,6 +260,24 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
+  /*
+  @override
+  void didUpdateWidget(ChatScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.receiverId != oldWidget.receiverId) {
+      _onReceiverChanged(widget.receiverId);
+    }
+  }
+*/
+  void _onReceiverChanged(String newReceiverId) async {
+    setState(() {
+      _receiverId = newReceiverId;
+      _messages.clear();
+    });
+    await _getReceiverById(newReceiverId);
+    await _getInbox(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -283,7 +288,7 @@ class _ChatScreenState extends State<ChatScreen> {
         leading: Padding(
           padding: const EdgeInsets.only(left: 8.0),
           child: CircleAvatar(
-            backgroundImage: NetworkImage('./avatar.jpg'),
+            backgroundImage: AssetImage('assets/default_avatar.png'),
             radius: 20,
           ),
         ),

@@ -1,6 +1,9 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/chat_screen/chat_screen.dart';
+import 'package:frontend/service/socketService.dart';
 import '../colors.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -15,16 +18,19 @@ class AllChats extends StatefulWidget {
 }
 
 class _AllChatsState extends State<AllChats> with RouteAware {
-  late IO.Socket socket;
+  final SocketService socketService = SocketService();
+  bool _socketInitialized = false;
 
   final _storage = FlutterSecureStorage();
 
   String? _token;
   String? _currentUserId;
-  String? _receiverId;
+  //String? _receiverId;
+  //bool _subscribed = false;
+  //String? _receiverUsername;
+  //String? _receiverProfilePic;
 
-  String? _receiverUsername;
-  String? _receiverProfilePic;
+  bool _isNavigating = false;
 
   List<dynamic> _chatList = [];
 
@@ -32,38 +38,63 @@ class _AllChatsState extends State<AllChats> with RouteAware {
   void initState() {
     super.initState();
     _init();
-    //_initSocket();
   }
-
+  /*
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    routeObserver.subscribe(this, ModalRoute.of(context)!);
+    if (!_subscribed) {
+      routeObserver.subscribe(this, ModalRoute.of(context)!);
+      _subscribed = true;
+    }
   }
+  */
 
   @override
   void dispose() {
-    routeObserver.unsubscribe(this);
+    //routeObserver.unsubscribe(this);
+
+    final socket = socketService.getSocket();
     socket.off("chat_list_updated");
-    socket.dispose();
+    socket.off("newMessage");
+
     super.dispose();
   }
 
   @override
   void didPopNext() {
-    // Called when you return back to AllChats screen
+    // Called when return back to AllChats screen
     print('Returned to AllChats, refreshing chat list');
+
     _getAllChats(context);
+
+    final socket = socketService.getSocket();
+
     if (!socket.connected) {
-      _initSocket();
+      socket.connect();
     }
+    // Rebind listener safely
+    socket.off("chat_list_updated");
+    socket.on("chat_list_updated", (data) {
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+        _getAllChats(context);
+      }
+    });
   }
 
   Future<void> _init() async {
     await _loadTokenAndIds();
-    if (_token != null) {
+
+    if (_token != null && _currentUserId != null) {
       await _getAllChats(context);
-      _initSocket();
+
+      //  Init socket only if not already connected
+      if (!_socketInitialized) {
+        await socketService.init(_currentUserId!, _token!);
+        _socketInitialized = true;
+      }
+
+      _initSocket(); // ✅ Always rebind listeners
     } else {
       print("No token found");
     }
@@ -84,32 +115,34 @@ class _AllChatsState extends State<AllChats> with RouteAware {
   }
 
   void _initSocket() {
-    socket = IO.io("http://192.168.1.211:3000", <String, dynamic>{
-      "transports": ["websocket"],
-      "autoConnect": false,
-      //"extraHeaders": {"Authorization": "Bearer $_token"},
-    });
+    final socket = socketService.getSocket();
 
-    socket.connect();
+    if (!socket.connected) {
+      socket.connect(); //connect to sock if not connected yet
+    }
 
-    // Join room for user
-    socket.onConnect((_) {
-      print("Connected to socket server");
-
-      socket.emit(
-        "register",
-        _currentUserId,
-      ); // your backend should handle this
-    });
-
+    // Remove previous listeners to avoid duplicates
     socket.off("chat_list_updated");
-    // Listen for new chat or message
+    socket.off("newMessage");
+
     socket.on("chat_list_updated", (data) {
-      print("Chat list update received: $data");
-      _getAllChats(context); // Refresh chat list
+      print("chat_list_updated: $data");
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+        _getAllChats(context);
+      }
     });
 
-    socket.onDisconnect((_) => print("Disconnected"));
+    socket.on("newMessage", (data) {
+      if (!mounted) return;
+      print("new message found: $data");
+      _getAllChats(context);
+    });
+
+    socket.onDisconnect((_) {
+      print("Disconnected");
+      socket.connect(); // Try reconnect
+    });
+
     socket.onError((err) => print("Socket Error: $err"));
   }
 
@@ -181,15 +214,14 @@ class _AllChatsState extends State<AllChats> with RouteAware {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) =>
-                      ChatScreen(receiverId: chat['receiverId']),
+                  builder: (context) => ChatScreen(
+                    receiverId: chat['receiverId'],
+                    //receiverUsername: chat['username'],
+                  ),
                 ),
-              ).then(
-                (_) => {
-                  //get new msges wheb returned
-                  _getAllChats(context),
-                },
-              );
+              ).then((_) {
+                _getAllChats(context); // Refresh when coming back
+              });
             },
 
             leading: CircleAvatar(
