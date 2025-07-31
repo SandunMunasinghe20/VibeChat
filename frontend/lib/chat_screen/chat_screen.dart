@@ -30,10 +30,7 @@ class _ChatScreenState extends State<ChatScreen> {
   String? _token;
   String? _currentUserId;
   late String _receiverId;
-  //String _receiverId = "687d13f1e05a4ae52d4eb9d7"; //"687f5131120444024a78bedc";
-
   String? _receiverUsername;
-  //String? _receiverProfilePic;
 
   //inbox msgs
   List<dynamic> _messages = [];
@@ -56,12 +53,21 @@ class _ChatScreenState extends State<ChatScreen> {
         await SocketService().init(_currentUserId!, _token!);
         socket = SocketService().getSocket();
         _socketInitialized = true;
-      }else {
-      socket = SocketService().getSocket();
-    }
+      } else {
+        socket = SocketService().getSocket();
+      }
 
-      // Avoid duplicate listeners
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _emitMessageDelivered();
+        _emitMessageViewed();
+      });
+
+      // Remove previous listeners to avoid duplicates
       socket.off('newMessage');
+      socket.off('msgDeliveredUpdate');
+      socket.off('msgViewedUpdate');
+
+      // Listener for new messages
       socket.on('newMessage', (data) {
         final String senderId = data['sender'];
         final String receiverId = data['receiver'];
@@ -76,6 +82,35 @@ class _ChatScreenState extends State<ChatScreen> {
         }
         _addMessage(data);
         print('Received new message: $data');
+
+        // Emit message viewed if current user is the receiver
+        if (data['receiver'] == _currentUserId) {
+          socket.emit('messageViewed', {'messageId': data['_id']});
+        }
+      });
+
+      // Listener for message delivery updates
+      socket.on('msgDeliveredUpdate', (data) {
+        setState(() {
+          final index = _messages.indexWhere(
+            (msg) => msg['_id'] == data['messageId'],
+          );
+          if (index != -1) {
+            _messages[index]['deliveredAt'] = data['deliveredAt'];
+          }
+        });
+      });
+
+      // Listener for message viewed/read updates
+      socket.on('msgViewedUpdate', (data) {
+        setState(() {
+          final index = _messages.indexWhere(
+            (msg) => msg['_id'] == data['messageId'],
+          );
+          if (index != -1) {
+            _messages[index]['viewedAt'] = data['viewedAt'];
+          }
+        });
       });
     } else {
       print("No token found");
@@ -88,7 +123,12 @@ class _ChatScreenState extends State<ChatScreen> {
     _msgController.dispose();
     _scrollController.dispose();
     //socket.dispose();
-    socket.off('newMessage');
+    if (_socketInitialized) {
+      socket.off('newMessage');
+      socket.off('msgDeliveredUpdate');
+      socket.off('msgViewedUpdate');
+      // Optionally: socket.dispose();
+    }
     super.dispose();
   }
 
@@ -247,6 +287,23 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  void _emitMessageDelivered() {
+    for (var msg in _messages) {
+      if (msg['deliveredAt'] == null) {
+        socket.emit('messageDelivered', {'messageId': msg['_id']});
+      }
+    }
+  }
+
+  void _emitMessageViewed() {
+    for (var msg in _messages) {
+      // Only emit for messages where current user is receiver and not viewed yet
+      if (msg['viewedAt'] == null && msg['receiver'] == _currentUserId) {
+        socket.emit('messageViewed', {'messageId': msg['_id']});
+      }
+    }
+  }
+
   //msg scroll
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -260,15 +317,6 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
-  /*
-  @override
-  void didUpdateWidget(ChatScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.receiverId != oldWidget.receiverId) {
-      _onReceiverChanged(widget.receiverId);
-    }
-  }
-*/
   void _onReceiverChanged(String newReceiverId) async {
     setState(() {
       _receiverId = newReceiverId;
@@ -276,6 +324,26 @@ class _ChatScreenState extends State<ChatScreen> {
     });
     await _getReceiverById(newReceiverId);
     await _getInbox(context);
+  }
+
+  Widget _buildStatusIcon(dynamic msg) {
+    if (msg['viewedAt'] != null) {
+      return Icon(Icons.done_all, size: 16, color: Colors.green); // ✓✓ Viewed
+    } else if (msg['deliveredAt'] != null) {
+      return Icon(
+        Icons.done_all,
+        size: 16,
+        color: Colors.grey.shade400,
+      ); // ✓✓ Delivered
+    } else if (msg['createdAt'] != null) {
+      return Icon(Icons.done, size: 16, color: Colors.grey.shade400); // ✓ Sent
+    } else {
+      return Icon(
+        Icons.access_time,
+        size: 16,
+        color: Colors.grey.shade400,
+      ); // 🕓 Not sent
+    }
   }
 
   @override
@@ -288,7 +356,7 @@ class _ChatScreenState extends State<ChatScreen> {
         leading: Padding(
           padding: const EdgeInsets.only(left: 8.0),
           child: CircleAvatar(
-            backgroundImage: AssetImage('assets/default_avatar.png'),
+            backgroundImage: AssetImage('default_avatar.png'),
             radius: 20,
           ),
         ),
@@ -334,9 +402,20 @@ class _ChatScreenState extends State<ChatScreen> {
               controller: _scrollController,
               padding: const EdgeInsets.all(8),
               itemCount: _messages.length,
+
+              //view msgs
               itemBuilder: (context, index) {
                 final msg = _messages[index];
                 bool isSender = msg['sender'] == _currentUserId;
+
+                // Parse createdAt time
+                DateTime? createdAt;
+                if (msg['createdAt'] != null) {
+                  createdAt = DateTime.tryParse(msg['createdAt']);
+                }
+                String timeString = createdAt != null
+                    ? "${createdAt.hour.toString().padLeft(2, '0')}:${createdAt.minute.toString().padLeft(2, '0')}"
+                    : "";
 
                 return Align(
                   alignment: isSender
@@ -344,16 +423,43 @@ class _ChatScreenState extends State<ChatScreen> {
                       : Alignment.centerLeft,
                   child: Container(
                     padding: EdgeInsets.all(12),
-                    margin: EdgeInsets.symmetric(vertical: 4),
+                    margin: EdgeInsets.symmetric(vertical: 4, horizontal: 8),
                     decoration: BoxDecoration(
                       color: isSender ? primaryColor : Colors.grey[300],
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Text(
-                      msg['message'] ?? '',
-                      style: TextStyle(
-                        color: isSender ? Colors.white : Colors.black,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: isSender
+                          ? CrossAxisAlignment.end
+                          : CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          msg['message'] ?? '',
+                          style: TextStyle(
+                            color: isSender ? Colors.white : Colors.black87,
+                            fontSize: 16,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              timeString,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isSender
+                                    ? Colors.white70
+                                    : Colors.black54,
+                              ),
+                            ),
+                            if (isSender) ...[
+                              const SizedBox(width: 4),
+                              _buildStatusIcon(msg),
+                            ],
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 );

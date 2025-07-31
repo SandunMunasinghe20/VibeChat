@@ -227,8 +227,7 @@ class _AllChatsState extends State<AllChats> with RouteAware {
             leading: CircleAvatar(
               backgroundImage: avatar.isNotEmpty
                   ? NetworkImage(avatar)
-                  : const AssetImage('assets/default_avatar.png')
-                        as ImageProvider,
+                  : const AssetImage('default_avatar.png') as ImageProvider,
             ),
             title: Text(
               username,
