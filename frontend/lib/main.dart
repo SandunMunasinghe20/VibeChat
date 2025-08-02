@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:frontend/chat_screen/all_chats.dart';
-import 'package:frontend/landing_screen.dart';
+//import 'package:frontend/chat_screen/all_chats.dart';
+//import 'package:frontend/landing_screen.dart';
 import 'package:frontend/splash_screen.dart';
-import './auth_screens/register.dart';
-import './auth_screens/login.dart';
-import './chat_screen/chat_screen.dart';
+//import './auth_screens/register.dart';
+//import './auth_screens/login.dart';
+//import './chat_screen/chat_screen.dart';
 
 final RouteObserver<ModalRoute<void>> routeObserver =
     RouteObserver<ModalRoute<void>>();
@@ -27,14 +27,6 @@ class _MyAppState extends State<MyApp> {
       home: SplashScreen(),
       title: "VibeChat",
       debugShowCheckedModeBanner: false,
-      /*initialRoute: '/',
-
-      routes: {
-        '/': (context) => const SplashScreen(),
-        '/login': (context) => const Login(),
-        '/register': (context) => const Register(),
-        '/home': (context) => const AllChats(),
-      },*/
     );
   }
 }

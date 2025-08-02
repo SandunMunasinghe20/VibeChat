@@ -18,7 +18,6 @@ const io = new Server(server,{
 //track online users
 const onlineUsers = new Map();
 
-
 io.on('connection', (socket) => {
     console.log("user connected: ",socket.id);
 
@@ -31,7 +30,7 @@ io.on('connection', (socket) => {
 
     socket.on("sendMessage",async (data)=>{
         const {sender ,receiver,message} = data;
-console.log("sender is : ",sender+" receiver ",receiver);
+        console.log("sender is : ",sender+" receiver ",receiver);
         if(!sender || !receiver || !message){
             return;
         }
@@ -42,23 +41,32 @@ console.log("sender is : ",sender+" receiver ",receiver);
 
             //emit msg to receiver
             io.to(receiver.toString()).emit("newMessage",{
+                _id: newMessage._id,
                 message: newMessage.message,
                 sender: newMessage.sender,
                 receiver: newMessage.receiver,
+                deliveredAt: newMessage.deliveredAt,
+                viewedAt: newMessage.viewedAt,
                 createdAt: newMessage.createdAt,
             });
             //emit chat list
             io.to(receiver.toString()).emit("chat_list_updated", {
+                _id: newMessage._id,
                 message: newMessage.message,
                 sender: newMessage.sender,
                 receiver: newMessage.receiver,
+                deliveredAt: newMessage.deliveredAt,
+                viewedAt: newMessage.viewedAt,
                 createdAt: newMessage.createdAt,
             });
             //io.to(sender.toString()).emit("chat_list_updated", { sender, receiver });
             io.to(sender.toString()).emit("chat_list_updated", {
+                _id: newMessage._id,
                 message: newMessage.message,
                 sender: newMessage.sender,
                 receiver: newMessage.receiver,
+                deliveredAt: newMessage.deliveredAt,
+                viewedAt: newMessage.viewedAt,
                 createdAt: newMessage.createdAt,
             });
 
@@ -67,6 +75,47 @@ console.log("sender is : ",sender+" receiver ",receiver);
             console.error("Failed to save message");
         }
 
+    });
+
+    //msg view
+    socket.on("messageViewed", async ({ messageId }) => {
+        try {
+            const msg = await Message.findById(messageId);
+            if (msg && !msg.viewedAt) {
+                msg.viewedAt = new Date();
+                await msg.save();
+
+                //notify sender
+                io.to(msg.sender.toString()).emit("msgViewedUpdate", {
+                    messageId: msg._id,
+                    viewedAt: msg.viewedAt,
+                });
+                console.log("Viewed status updated for msg:", msg._id);
+            }
+        } catch (err) {
+            console.error("Error in messageViewed:", err);
+        }
+    });
+
+    //msg deliver
+    socket.on("messageDelivered", async ({ messageId }) => {
+        try{
+            const msg = await Message.findById(messageId);
+
+            if (msg){
+                msg.deliveredAt = new Date();
+                await msg.save();
+
+                //notify sender
+                io.to(msg.sender.toString()).emit("msgDeliveredUpdate", {
+                    messageId:messageId,
+                    deliveredAt:msg.deliveredAt,
+                });
+            }
+
+        }catch (err){
+            console.error("Error in messageDelivered:", err);
+        }
     });
 
     socket.on('disconnect', () => {

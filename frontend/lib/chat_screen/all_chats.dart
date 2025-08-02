@@ -149,7 +149,7 @@ class _AllChatsState extends State<AllChats> with RouteAware {
   //get all chats
   Future<void> _getAllChats(BuildContext context) async {
     final url = Uri.parse(
-      "http://192.168.1.211:3000/api/msg/chat/all/$_currentUserId",
+      "http://192.168.43.85:3000/api/msg/chat/all/$_currentUserId",
     );
 
     //get chats

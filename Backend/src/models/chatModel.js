@@ -19,12 +19,12 @@ const messageSchema = mongoose.Schema({
         required:true
     },
 
-    readAt:{
+    deliveredAt:{
         type:Date,
         default:null,
     },
-
-    deliveredAt:{
+    //msg view time
+    viewedAt:{
         type:Date,
         default:null,
     }

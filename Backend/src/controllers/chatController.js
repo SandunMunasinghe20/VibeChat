@@ -1,6 +1,5 @@
 import User from "../models/userModel.js";
 import Message from "../models/chatModel.js";
-import {io} from "../../server.js";
 import mongoose from "mongoose";
 
 //send msg
@@ -16,7 +15,8 @@ export const sendMessage = async (req,res,io) => {
     }
 
     console.log("sender "+sender+" receiver "+receiver+" message"+message);
-    //check for users
+    try{
+        //check for users
     const existingSender = await User.findById(sender);
     if(!existingSender){
         return res.status(400).send({message:"Invalid sender"});
@@ -46,6 +46,9 @@ export const sendMessage = async (req,res,io) => {
     io.to(sender.toString()).emit("chat_list_updated", {sender,receiver});
     return res.status(201).send({message:"Message sent Successfully"});
 
+    }catch(err){
+        return res.status(400).send({message:"Error occured while sending message"});
+    }
 }
 
 
@@ -162,5 +165,92 @@ export const getAllChats = async (req,res)=>{
         return res.status(400).send({message:"Unable to get your chats"});
     }
 
+}
 
+//update msg
+export const updateMessage = async (req,res) => {
+    //msg id
+    const messageId = req.params.messageId;
+    const newMessage = req.body.message;
+
+    console.log("messageId ", messageId + " newMessage", newMessage+" for editMessage");
+
+    if(!messageId){
+        return res.status(400).send({message:"No message ID found"});
+    }
+    if(!newMessage){
+        return res.status(400).send({message:"No message to update"});
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(messageId)) {
+        return res.status(400).send({message:"Invalid sender Id"});
+    }
+
+    try{
+    //find msg and update
+    const messageUpdated = await Message.findByIdAndUpdate(messageId,{
+        message:newMessage,
+        updatedAt: new Date(),
+    });
+
+    if(!messageUpdated){
+        return res.status(400).send({message:"Message Update failed"});
+    }
+
+    return res.status(200).send({messageUpdated});
+        }catch (error) {
+        return res.status(400).send({message:"Error Occured while updating message"});
+    }
+
+}
+
+export const deleteMessage = async (req,res) => {
+    const messageId = req.params.messageId;
+    if (!messageId){
+        return res.status(400).send({message:"No message ID found"});
+    }
+    if(!mongoose.Types.ObjectId.isValid(messageId)) {
+        return res.status(400).send({message:"Invalid message ID format"});
+    }
+
+    try {
+        //delete msg
+        const deletedMessage = await Message.findByIdAndDelete(messageId);
+        if (!deletedMessage) {
+            return res.status(400).send({message: "Message Delete failed"});
+        }
+        return res.status(200).send({message: "Message Deleted"});
+    }catch (error) {
+        return res.status(400).send({message:"Error occured while deleting message"});
+    }
+}
+
+//delete a chat
+export const deleteChat = async (req,res) =>{
+    const {sender, receiver} = req.body;
+
+    //no ids
+    if(!sender || !receiver){
+        return res.status(400).send({message:"Sender or Receiver is missing"});
+    }
+    //id format
+    if(!mongoose.Types.ObjectId.isValid(sender) || !mongoose.Types.ObjectId.isValid(receiver)){
+        return res.status(400).send({message:"Invalid Id format"});
+    }
+
+    try {
+        //find chat
+        const chat = await Message.deleteMany({
+            $or: [
+                {sender, receiver},
+                {sender: receiver, receiver: sender}, // include both directions
+            ],
+        });
+        if (!chat) {
+            return res.status(400).send({message: "No chat found"});
+        }
+        return res.status(200).send({message: "Chat deleted successfully"});
+    }catch (error) {
+        return res.status(400).send({message:"Error occured while deleting chat"});
+    }
 }

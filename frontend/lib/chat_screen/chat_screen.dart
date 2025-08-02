@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 //import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:frontend/chat_screen/all_chats.dart';
 import 'package:http/http.dart' as http;
 import '../colors.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
@@ -23,7 +24,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   final _msgController = TextEditingController();
   final _storage = FlutterSecureStorage();
-
+  final _editMessageController = TextEditingController();
   //for new msg ciewing
   final ScrollController _scrollController = ScrollController();
 
@@ -166,7 +167,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   //get receiver
   Future<void> _getReceiverById(String userId) async {
-    final url = Uri.parse("http://192.168.1.211:3000/api/user/$userId");
+    final url = Uri.parse("http://192.168.43.85:3000/api/user/$userId");
 
     try {
       final response = await http.get(
@@ -180,7 +181,7 @@ class _ChatScreenState extends State<ChatScreen> {
       if (response.statusCode == 200 || response.statusCode == 201) {
         final data = jsonDecode(response.body);
         final username = data['username'];
-        final profilePic = data['profilePic'];
+        //final profilePic = data['profilePic'];
 
         print("data is $data");
 
@@ -238,7 +239,7 @@ class _ChatScreenState extends State<ChatScreen> {
   //get Inbox
   Future<void> _getInbox(BuildContext context) async {
     final url = Uri.parse(
-      "http://192.168.1.211:3000/api/msg/chat/$_currentUserId/$_receiverId",
+      "http://192.168.43.85:3000/api/msg/chat/$_currentUserId/$_receiverId",
     );
 
     print('current  user id $_currentUserId');
@@ -287,6 +288,88 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  //edit msg
+  Future<void> _editMessage(BuildContext context, String messageId) async {
+    final url = Uri.parse(
+      "http://192.168.43.85:3000/api/msg/editMessage/$messageId",
+    );
+
+    try {
+      final response = await http.post(
+        url,
+        headers: {
+          "Authorization": "Bearer $_token",
+          "Content-Type": "application/json",
+        },
+        body: jsonEncode({"message": _editMessageController.text}),
+      );
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        await _getInbox(context);
+        print("message updated successful");
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(data),
+            backgroundColor: errorColor,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+        );
+      }
+    } catch (err) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error Occured while connecting to Server'),
+          backgroundColor: errorColor,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+      );
+    }
+  }
+
+  //delete message
+  Future<void> _deleteMessage(BuildContext context, String messageId) async {
+    final url = Uri.parse(
+      "http://192.168.43.85:3000/api/msg/deleteMessage/$messageId",
+    );
+
+    try {
+      final response = await http.delete(
+        url,
+        headers: {"Authorization": "Bearer $_token"},
+      );
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        await _getInbox(context);
+        print("message deleted successfully");
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(data),
+            backgroundColor: errorColor,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+        );
+      }
+    } catch (err) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error Occured while connecting to Server'),
+          backgroundColor: errorColor,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+      );
+    }
+  }
+
   void _emitMessageDelivered() {
     for (var msg in _messages) {
       if (msg['deliveredAt'] == null) {
@@ -297,7 +380,6 @@ class _ChatScreenState extends State<ChatScreen> {
 
   void _emitMessageViewed() {
     for (var msg in _messages) {
-      // Only emit for messages where current user is receiver and not viewed yet
       if (msg['viewedAt'] == null && msg['receiver'] == _currentUserId) {
         socket.emit('messageViewed', {'messageId': msg['_id']});
       }
@@ -324,6 +406,59 @@ class _ChatScreenState extends State<ChatScreen> {
     });
     await _getReceiverById(newReceiverId);
     await _getInbox(context);
+  }
+
+  //delete a chat
+  Future<void> _deleteChat(BuildContext context) async {
+    final url = Uri.parse("http://192.168.43.85:3000/api/msg/deleteChat");
+    final sender = _currentUserId;
+    final receiver = _receiverId;
+
+    final body = jsonEncode({"sender": sender, "receiver": receiver});
+    try {
+      final response = await http.delete(
+        url,
+        headers: {
+          "Authorization": "Bearer $_token",
+          "Content-Type": "application/json",
+        },
+        body: body,
+      );
+      if (response.statusCode == 200) {
+        print("chat successfully deleted");
+
+        if (context.mounted) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (context) => AllChats()),
+          );
+        }
+      } else {
+        final responseBody = jsonDecode(response.body);
+        final errorMsg = responseBody['message'] ?? 'Failed to delete chat';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(errorMsg),
+            backgroundColor: errorColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+        );
+      }
+    } catch (err) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("An error occurred. Please try again."),
+            backgroundColor: errorColor,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+        );
+      }
+    }
   }
 
   Widget _buildStatusIcon(dynamic msg) {
@@ -377,7 +512,7 @@ class _ChatScreenState extends State<ChatScreen> {
           IconButton(icon: Icon(Icons.call), onPressed: () {}),
           PopupMenuButton<String>(
             icon: Icon(Icons.more_vert),
-            onSelected: (value) {},
+
             itemBuilder: (context) => [
               const PopupMenuItem(
                 value: 'view_profile',
@@ -389,6 +524,37 @@ class _ChatScreenState extends State<ChatScreen> {
                 child: Text('Delete Chat'),
               ),
             ],
+            onSelected: (value) {
+              if (value == 'delete_chat') {
+                showDialog(
+                  context: context,
+                  builder: (context) {
+                    return AlertDialog(
+                      title: Text("Delete chat?"),
+                      actions: [
+                        //cancel
+                        ElevatedButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: Text("Cancel"),
+                        ),
+                        //delete button
+                        TextButton(
+                          onPressed: () => {
+                            _deleteChat(context),
+                            Navigator.pop(context),
+                          },
+                          child: Text("Delete"),
+                        ),
+                      ],
+                    );
+                  },
+                );
+              } else if (value == 'view_profile') {
+                //
+              } else if (value == 'block') {
+                //
+              }
+            },
           ),
           const SizedBox(width: 8),
         ],
@@ -421,45 +587,132 @@ class _ChatScreenState extends State<ChatScreen> {
                   alignment: isSender
                       ? Alignment.centerRight
                       : Alignment.centerLeft,
-                  child: Container(
-                    padding: EdgeInsets.all(12),
-                    margin: EdgeInsets.symmetric(vertical: 4, horizontal: 8),
-                    decoration: BoxDecoration(
-                      color: isSender ? primaryColor : Colors.grey[300],
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: isSender
-                          ? CrossAxisAlignment.end
-                          : CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          msg['message'] ?? '',
-                          style: TextStyle(
-                            color: isSender ? Colors.white : Colors.black87,
-                            fontSize: 16,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              timeString,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: isSender
-                                    ? Colors.white70
-                                    : Colors.black54,
+                  child: GestureDetector(
+                    onTapDown: isSender
+                        ? (TapDownDetails details) async {
+                            final selected = await showMenu<String>(
+                              context: context,
+                              position: RelativeRect.fromLTRB(
+                                details.globalPosition.dx,
+                                details.globalPosition.dy,
+                                details.globalPosition.dx,
+                                details.globalPosition.dy,
                               ),
+                              items: [
+                                const PopupMenuItem(
+                                  value: 'edit',
+                                  child: Text('Edit'),
+                                ),
+                                const PopupMenuItem(
+                                  value: 'delete',
+                                  child: Text('Delete'),
+                                ),
+                              ],
+                            );
+
+                            if (selected == 'edit') {
+                              // edit msg
+                              showDialog(
+                                context: context,
+                                builder: (context) {
+                                  return AlertDialog(
+                                    title: Text("Edit Message"),
+                                    content: TextField(
+                                      controller: _editMessageController,
+                                      decoration: InputDecoration(
+                                        hintText: "Update message...",
+                                      ),
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => Navigator.pop(context),
+                                        child: Text("Cancel"),
+                                      ),
+                                      ElevatedButton(
+                                        onPressed: () async {
+                                          await _editMessage(
+                                            context,
+                                            msg['_id'],
+                                          );
+                                          Navigator.pop(context);
+                                        },
+                                        child: Text("Save"),
+                                      ),
+                                    ],
+                                  );
+                                },
+                              );
+                              print('Edit message: ${msg['_id']}');
+                            } else if (selected == 'delete') {
+                              // delete msg
+                              showDialog(
+                                context: context,
+                                builder: (context) {
+                                  return AlertDialog(
+                                    title: Text("Delete Message"),
+
+                                    //cancel or delete button
+                                    actions: [
+                                      ElevatedButton(
+                                        onPressed: () => Navigator.pop(context),
+                                        child: Text("Cancel"),
+                                      ),
+                                      TextButton(
+                                        onPressed: () => {
+                                          _deleteMessage(context, msg['_id']),
+                                          Navigator.pop(context),
+                                        },
+                                        child: Text("Delete"),
+                                      ),
+                                    ],
+                                  );
+                                },
+                              );
+                              print('Delete message: ${msg['_id']}');
+                            }
+                          }
+                        : null,
+                    child: Container(
+                      padding: EdgeInsets.all(12),
+                      margin: EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                      decoration: BoxDecoration(
+                        color: isSender ? primaryColor : Colors.grey[300],
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: isSender
+                            ? CrossAxisAlignment.end
+                            : CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            msg['message'] ?? '',
+                            style: TextStyle(
+                              color: isSender ? Colors.white : Colors.black87,
+                              fontSize: 16,
                             ),
-                            if (isSender) ...[
-                              const SizedBox(width: 4),
-                              _buildStatusIcon(msg),
+                          ),
+
+                          const SizedBox(height: 6),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                timeString,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: isSender
+                                      ? Colors.white70
+                                      : Colors.black54,
+                                ),
+                              ),
+                              if (isSender) ...[
+                                const SizedBox(width: 4),
+                                _buildStatusIcon(msg),
+                              ],
                             ],
-                          ],
-                        ),
-                      ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 );
