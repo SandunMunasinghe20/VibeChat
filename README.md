@@ -92,7 +92,7 @@ npm start
 - **Unit & Integration Testing:** Jest  
 
 ##Folder Structure
-
+```bash
 vibechat/
 │
 ├── backend/             # Node.js backend API and Socket.IO server
@@ -110,7 +110,7 @@ vibechat/
 │   └── ...
 │
 └── README.md
-
+```
 ## Contributing
 
 This project is currently maintained and developed solely by me. Contributions from others are not accepted at this time.
