@@ -74,3 +74,54 @@ npm install
 
 # Start the server
 npm start
+
+## Usage
+
+- Run the backend server (`npm start`) to start the API and Socket.IO server.
+- Run the Flutter frontend on your emulator or device.
+- Register or login a user.
+- Start chatting in real-time with read and delivery receipts.
+- Edit or delete messages as needed.
+- Delete entire chat histories from the chat screen.
+
+---
+
+## Testing
+
+- **API Testing:** Postman  
+- **Unit & Integration Testing:** Jest  
+
+##Folder Structure
+
+vibechat/
+│
+├── backend/             # Node.js backend API and Socket.IO server
+│   ├── controllers/
+│   ├── models/
+│   ├── routes/
+│   ├── tests/
+│   ├── app.js
+│   └── ...
+│
+├── frontend/            # Flutter app source code
+│   ├── lib/
+│   ├── assets/
+│   ├── pubspec.yaml
+│   └── ...
+│
+└── README.md
+
+## Contributing
+
+This project is currently maintained and developed solely by me. Contributions from others are not accepted at this time.
+
+## License
+
+This project is personal and not for public use.
+
+
+##Contact
+
+- Developer: Sandun Munasinghe
+- GitHub: github.com/SandunMunasinghe20
+- Email: msandunlakshan2001@gmail.com
