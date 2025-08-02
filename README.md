@@ -74,7 +74,7 @@ npm install
 
 # Start the server
 npm start
-
+```
 ## Usage
 
 - Run the backend server (`npm start`) to start the API and Socket.IO server.
