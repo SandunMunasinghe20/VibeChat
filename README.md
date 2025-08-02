@@ -91,7 +91,7 @@ npm start
 - **API Testing:** Postman  
 - **Unit & Integration Testing:** Jest  
 
-##Folder Structure
+## Folder Structure
 ```bash
 vibechat/
 │
@@ -120,7 +120,7 @@ This project is currently maintained and developed solely by me. Contributions f
 This project is personal and not for public use.
 
 
-##Contact
+## Contact
 
 - Developer: Sandun Munasinghe
 - GitHub: github.com/SandunMunasinghe20
