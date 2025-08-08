@@ -18,6 +18,10 @@ const io = new Server(server,{
 //track online users
 const onlineUsers = new Map();
 
+function emitOnlineUsers(){
+    io.emit("onlineUsers", Array.from(onlineUsers.keys()));
+}
+
 io.on('connection', (socket) => {
     console.log("user connected: ",socket.id);
 
@@ -26,6 +30,8 @@ io.on('connection', (socket) => {
         onlineUsers.set(userId,socket.id);
         socket.join(userId);
         console.log("User Registered: ",userId);
+
+        emitOnlineUsers();
     });
 
     socket.on("sendMessage",async (data)=>{
@@ -127,6 +133,8 @@ io.on('connection', (socket) => {
                 break;
             }
         }
+
+        emitOnlineUsers();
     });
 });
 

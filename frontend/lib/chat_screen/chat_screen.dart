@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import '../colors.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import '../service/socketService.dart';
+import '../chat_screen/all_chats.dart';
 
 class ChatScreen extends StatefulWidget {
   final String receiverId;
@@ -20,6 +21,8 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   late IO.Socket socket;
+
+  final SocketService socketService = SocketService();
   bool _socketInitialized = false;
 
   final _msgController = TextEditingController();
@@ -35,25 +38,48 @@ class _ChatScreenState extends State<ChatScreen> {
 
   //inbox msgs
   List<dynamic> _messages = [];
+  //online users
+  List<String> _onlineUsers = [];
 
   @override
   void initState() {
     super.initState();
     print("ChatScreen: initState called for ${widget.receiverId}");
     _receiverId = widget.receiverId;
+    print("current user is $_receiverId");
+
+    print("\n");
+    //online users
+    socketService.onlineUsersStream.listen((users) {
+      print("online users in chat screeb are : $users");
+      if (mounted) {
+        setState(() {
+          _onlineUsers = users;
+        });
+      }
+    });
+    print("online users in chat screen is $_onlineUsers");
+    print("before _init()");
     _init();
   }
 
   Future<void> _init() async {
+    print("Chat screen started");
+
     await _loadTokenAndIds();
     if (_token != null && _currentUserId != null) {
       await _getReceiverById(_receiverId);
       await _getInbox(context);
 
       if (!_socketInitialized) {
-        await SocketService().init(_currentUserId!, _token!);
-        socket = SocketService().getSocket();
-        _socketInitialized = true;
+        try {
+          await SocketService().init(_currentUserId!, _token!);
+          socket = SocketService().getSocket();
+          _socketInitialized = true;
+        } catch (e, stacktrace) {
+          print("Error initializing socket: $e");
+          print(stacktrace);
+        }
       } else {
         socket = SocketService().getSocket();
       }
@@ -63,7 +89,7 @@ class _ChatScreenState extends State<ChatScreen> {
         _emitMessageViewed();
       });
 
-      // Remove previous listeners to avoid duplicates
+      // Remove previous listeners
       socket.off('newMessage');
       socket.off('msgDeliveredUpdate');
       socket.off('msgViewedUpdate');
@@ -155,7 +181,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final currentUserId = await _storage.read(key: "currentUserId");
     //final receiverId = await _storage.read(key: "receiverId");
 
-    print("auth token is $token");
+    // print("auth token is $token");
     print("current user id $currentUserId");
 
     setState(() {
@@ -183,7 +209,7 @@ class _ChatScreenState extends State<ChatScreen> {
         final username = data['username'];
         //final profilePic = data['profilePic'];
 
-        print("data is $data");
+        //print("data is $data");
 
         setState(() {
           _receiverUsername = username;
@@ -262,7 +288,7 @@ class _ChatScreenState extends State<ChatScreen> {
         _scrollToBottom();
 
         print("Inbox fetched successfuly");
-        print(" inbox fetched : $messages");
+        //print(" inbox fetched : $messages");
       } else {
         final errmsg = await jsonDecode(response.body);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -399,15 +425,6 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
-  void _onReceiverChanged(String newReceiverId) async {
-    setState(() {
-      _receiverId = newReceiverId;
-      _messages.clear();
-    });
-    await _getReceiverById(newReceiverId);
-    await _getInbox(context);
-  }
-
   //delete a chat
   Future<void> _deleteChat(BuildContext context) async {
     final url = Uri.parse("http://192.168.43.85:3000/api/msg/deleteChat");
@@ -502,10 +519,13 @@ class _ChatScreenState extends State<ChatScreen> {
               _receiverUsername ?? "Loading...",
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
-            Text(
-              "online",
-              style: TextStyle(fontSize: 12, color: Colors.lightGreenAccent),
-            ),
+
+            //show online
+            if (_onlineUsers.contains(_receiverId))
+              const Text(
+                "online",
+                style: TextStyle(fontSize: 12, color: Colors.lightGreenAccent),
+              ),
           ],
         ),
         actions: [

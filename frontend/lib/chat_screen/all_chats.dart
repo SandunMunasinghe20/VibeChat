@@ -1,5 +1,5 @@
-import 'dart:io';
-import 'package:flutter/foundation.dart';
+//import 'dart:io';
+//import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:frontend/chat_screen/chat_screen.dart';
@@ -8,7 +8,7 @@ import '../colors.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
-import '../main.dart';
+//import '../main.dart';
 
 class AllChats extends StatefulWidget {
   const AllChats({super.key});
@@ -30,30 +30,28 @@ class _AllChatsState extends State<AllChats> with RouteAware {
   //String? _receiverUsername;
   //String? _receiverProfilePic;
 
-  bool _isNavigating = false;
+  //bool _isNavigating = false;
 
   List<dynamic> _chatList = [];
+  List<String> _onlineUsers = [];
 
   @override
   void initState() {
     super.initState();
     _init();
+
+    //online users
+    socketService.onlineUsersStream.listen((users) {
+      if (mounted) {
+        setState(() {
+          _onlineUsers = users;
+        });
+      }
+    });
   }
-  /*
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!_subscribed) {
-      routeObserver.subscribe(this, ModalRoute.of(context)!);
-      _subscribed = true;
-    }
-  }
-  */
 
   @override
   void dispose() {
-    //routeObserver.unsubscribe(this);
-
     final socket = socketService.getSocket();
     socket.off("chat_list_updated");
     socket.off("newMessage");
@@ -63,7 +61,6 @@ class _AllChatsState extends State<AllChats> with RouteAware {
 
   @override
   void didPopNext() {
-    // Called when return back to AllChats screen
     print('Returned to AllChats, refreshing chat list');
 
     _getAllChats(context);
@@ -88,13 +85,13 @@ class _AllChatsState extends State<AllChats> with RouteAware {
     if (_token != null && _currentUserId != null) {
       await _getAllChats(context);
 
-      //  Init socket only if not already connected
+      //  Init socket if not
       if (!_socketInitialized) {
         await socketService.init(_currentUserId!, _token!);
         _socketInitialized = true;
       }
 
-      _initSocket(); // ✅ Always rebind listeners
+      _initSocket();
     } else {
       print("No token found");
     }
@@ -104,7 +101,7 @@ class _AllChatsState extends State<AllChats> with RouteAware {
     final token = await _storage.read(key: "auth-token");
     final currentUserId = await _storage.read(key: "currentUserId");
 
-    print("auth token is $token");
+    //print("auth token is $token");
     print("current user id $currentUserId");
 
     setState(() {
@@ -121,7 +118,7 @@ class _AllChatsState extends State<AllChats> with RouteAware {
       socket.connect(); //connect to sock if not connected yet
     }
 
-    // Remove previous listeners to avoid duplicates
+    // Remove previous listeners
     socket.off("chat_list_updated");
     socket.off("newMessage");
 
@@ -167,7 +164,7 @@ class _AllChatsState extends State<AllChats> with RouteAware {
         });
 
         print("All Chats fetched successfuly");
-        print("Chats fetched : $chats");
+        //print("Chats fetched : $chats");
       } else {
         final errmsg = await jsonDecode(response.body);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -224,11 +221,34 @@ class _AllChatsState extends State<AllChats> with RouteAware {
               });
             },
 
-            leading: CircleAvatar(
-              backgroundImage: avatar.isNotEmpty
-                  ? NetworkImage(avatar)
-                  : const AssetImage('default_avatar.png') as ImageProvider,
+            leading: Stack(
+              children: [
+                CircleAvatar(
+                  radius: 25,
+                  backgroundImage: avatar.isNotEmpty
+                      ? NetworkImage(avatar)
+                      : const AssetImage('default_avatar.png') as ImageProvider,
+                ),
+                if (_onlineUsers.contains(chat['receiverId']))
+                  Positioned(
+                    bottom: 0,
+                    right: 0,
+                    child: Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: Colors.green,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.white, // to make it stand out
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
+
             title: Text(
               username,
               style: const TextStyle(fontWeight: FontWeight.bold),
