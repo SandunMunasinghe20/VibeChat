@@ -2,7 +2,6 @@
 
 **VibeChat** is a real-time chat application with a Node.js, Express, Socket.IO backend and Flutter frontend. It supports user authentication, live one-on-one messaging with read and delivery receipts, message editing/deletion, and persistent message storage in MongoDB.
 
-> ⚠️ _Note: This project is a work-in-progress with core chat features implemented. More enhancements are planned._
 
 ---
 
