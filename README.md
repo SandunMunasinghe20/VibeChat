@@ -1,6 +1,6 @@
 # VibeChat
 
-**VibeChat** is a real-time chat application with a Node.js, Express, Socket.IO backend and Flutter frontend. It supports user authentication, live one-on-one messaging with read and delivery receipts, message editing/deletion, and persistent message storage in MongoDB.
+**VibeChat** is a real-time chat application with a Node.js, Express, Socket.IO backend and Flutter frontend. It supports user authentication, live one-on-one messaging with read and delivery receipts, message editing/deletion and persistent message storage in MongoDB.
 
 
 ---
@@ -21,19 +21,13 @@
 
 ## Features
 
-- ✅ User registration and login with JWT-based authentication
-- ✅ Real-time one-on-one chat using Socket.IO
-- ✅ Read and delivery receipts for messages
-- ✅ Edit and delete individual messages
-- ✅ Delete entire chat history
-- ✅ Persistent message storage in MongoDB
-- ✅ Simple Flutter frontend for sending/receiving messages
-
-**Planned:**
-- Group chats
-- Typing indicators
-- Push notifications
-- Better UI polish and animations
+-  User registration and login with JWT-based authentication
+-  Real-time one-on-one chat using Socket.IO
+-  Read and delivery receipts for messages
+-  Edit and delete individual messages
+-  Delete entire chat history
+-  Persistent message storage in MongoDB
+-  Simple Flutter frontend for sending/receiving messages
 
 ---
 
@@ -110,13 +104,7 @@ vibechat/
 │
 └── README.md
 ```
-## Contributing
 
-This project is currently maintained and developed solely by me. Contributions from others are not accepted at this time.
-
-## License
-
-This project is personal and not for public use.
 
 
 ## Contact
